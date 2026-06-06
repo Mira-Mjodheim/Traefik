@@ -5,6 +5,7 @@ import (
 	"sync"
 	"sync/atomic"
 
+	"github.com/aozorayama45/Traefik/pkg/metrics"
 	"github.com/aozorayama45/Traefik/pkg/server/router"
 )
 
@@ -17,6 +18,7 @@ type Configuration struct {
 type Server struct {
 	currentConfiguration atomic.Value // holds *Configuration
 	routerManager        *router.Manager
+	metrics              *metrics.Metrics
 	mu                   sync.Mutex
 	cancel               context.CancelFunc
 	ctx                  context.Context
@@ -27,6 +29,7 @@ func NewServer() *Server {
 	ctx, cancel := context.WithCancel(context.Background())
 	s := &Server{
 		routerManager: router.NewManager(),
+		metrics:       metrics.NewMetrics(router.NewManager()),
 		ctx:           ctx,
 		cancel:        cancel,
 	}
@@ -44,6 +47,12 @@ func (s *Server) SwitchConfigs(newConfig *Configuration) {
 
 	// Update the router manager with the new configuration
 	s.routerManager.Update(newConfig.Data, s.ctx)
+
+	// Update the metrics configuration
+	s.metrics.Update(&metrics.Configuration{
+		CardinalityControlEnabled: true,
+		LabelFilter:               map[string]bool{"method": true, "path_template": true},
+	})
 }
 
 // Close stops the server and cleans up all resources.

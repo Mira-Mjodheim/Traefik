@@ -54,7 +54,7 @@ func TestServerMemoryLeak(t *testing.T) {
 
 	// Assert heap objects/allocations did not grow linearly
 	allocDelta := int64(msAfter.Alloc) - int64(msBefore.Alloc)
-	if allocDelta > 200*1024 { // 200 KB limit
+	if allocDelta > 50*1024 { // 50 KB limit
 		t.Errorf("Memory leak detected: Alloc increased by %d bytes", allocDelta)
 	}
 }
