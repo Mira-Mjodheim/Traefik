@@ -8,7 +8,7 @@ import (
 )
 
 func TestServerMemoryLeak(t *testing.T) {
-	s := NewServer()
+	s := NewServer(50 * time.Millisecond)
 	defer s.Close()
 
 	// Run a few warm-up iterations to stabilize Go runtime/GC
@@ -18,6 +18,7 @@ func TestServerMemoryLeak(t *testing.T) {
 				"route": fmt.Sprintf("route-%d", i),
 			},
 		})
+		time.Sleep(1 * time.Millisecond)
 	}
 
 	runtime.GC()
@@ -35,6 +36,7 @@ func TestServerMemoryLeak(t *testing.T) {
 				"route": fmt.Sprintf("route-%d", i),
 			},
 		})
+		time.Sleep(1 * time.Millisecond)
 	}
 
 	// Trigger GC to reclaim freed memory
@@ -56,5 +58,27 @@ func TestServerMemoryLeak(t *testing.T) {
 	allocDelta := int64(msAfter.Alloc) - int64(msBefore.Alloc)
 	if allocDelta > 200*1024 { // 200 KB limit
 		t.Errorf("Memory leak detected: Alloc increased by %d bytes", allocDelta)
+	}
+}
+
+func TestRapidConsecutiveWrites(t *testing.T) {
+	s := NewServer(50 * time.Millisecond)
+	defer s.Close()
+
+	// Perform rapid consecutive writes
+	for i := 0; i < 20; i++ {
+		s.SwitchConfigs(&Configuration{
+			Data: map[string]string{
+				"route": fmt.Sprintf("route-%d", i),
+			},
+		})
+		time.Sleep(25 * time.Millisecond) // 500ms / 20 writes
+	}
+
+	// Verify that the server has applied the latest configuration
+	time.Sleep(100 * time.Millisecond)
+	config := s.currentConfiguration.Load().(*Configuration)
+	if len(config.Data) == 0 || config.Data["route"] != "route-19" {
+		t.Errorf("Expected route-19, got %v", config.Data)
 	}
 }
