@@ -58,3 +58,28 @@ func TestServerMemoryLeak(t *testing.T) {
 		t.Errorf("Memory leak detected: Alloc increased by %d bytes", allocDelta)
 	}
 }
+
+func TestRapidConsecutiveWrites(t *testing.T) {
+	s := NewServer()
+	defer s.Close()
+
+	// Perform rapid consecutive writes
+	for i := 0; i < 20; i++ {
+		s.SwitchConfigs(&Configuration{
+			Data: map[string]string{
+				"route": fmt.Sprintf("route-%d", i),
+			},
+		})
+		time.Sleep(25 * time.Millisecond) // 500ms window
+	}
+
+	// Verify that the server still responds
+	time.Sleep(100 * time.Millisecond)
+	s.mu.Lock()
+	config := s.currentConfiguration.Load().(*Configuration)
+	s.mu.Unlock()
+
+	if config.Data["route"] != "route-19" {
+		t.Errorf("Expected route-19, got %s", config.Data["route"])
+	}
+}
